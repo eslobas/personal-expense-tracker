@@ -3,6 +3,7 @@ require('dotenv').config();
 
 const pool = mysql.createPool({
     host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT) || 3306,
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'despesas',
@@ -32,6 +33,21 @@ function nextDate(dateStr, frequencia, diaPagamento = null) {
         date = new Date(y, m - 1 + months, Math.min(diaPagamento || d, lastDay));
     }
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+async function withTransaction(fn) {
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+        const result = await fn(conn);
+        await conn.commit();
+        return result;
+    } catch (err) {
+        await conn.rollback();
+        throw err;
+    } finally {
+        conn.release();
+    }
 }
 
 // ========== SETTINGS ==========
@@ -82,10 +98,11 @@ async function getTransactionById(id) {
 }
 
 async function updateTransaction(id, descricao, valor, data, categoria) {
-    await pool.execute(
+    const [result] = await pool.execute(
         'UPDATE transactions SET descricao = ?, valor = ?, data = ?, categoria = ? WHERE id = ?',
         [descricao, valor, data, categoria, id]
     );
+    return result.affectedRows > 0;
 }
 
 async function deleteTransaction(id) {
@@ -160,10 +177,11 @@ async function getSubscriptionById(id) {
 
 async function updateSubscription(id, fields) {
     const { nome, valor, frequencia, dia_pagamento, data_proximo_pagamento, categoria, ativo } = fields;
-    await pool.execute(
+    const [result] = await pool.execute(
         'UPDATE subscriptions SET nome = ?, valor = ?, frequencia = ?, dia_pagamento = ?, data_proximo_pagamento = ?, categoria = ?, ativo = ? WHERE id = ?',
         [nome, valor, frequencia, dia_pagamento, data_proximo_pagamento, categoria, ativo, id]
     );
+    return result.affectedRows > 0;
 }
 
 async function deleteSubscription(id) {
@@ -175,10 +193,8 @@ async function deleteSubscription(id) {
 // Subscrições com frequência 'outro' não são automáticas (não há como calcular a próxima data).
 async function processSubscriptions() {
     const hoje = today();
-    const conn = await pool.getConnection();
-    let count = 0;
-    try {
-        await conn.beginTransaction();
+    return withTransaction(async (conn) => {
+        let count = 0;
         const [vencidas] = await conn.execute(
             `SELECT * FROM subscriptions
              WHERE ativo = 1 AND frequencia IN ('mensal','anual','semanal') AND data_proximo_pagamento <= ?
@@ -194,34 +210,13 @@ async function processSubscriptions() {
             }
             await conn.execute('UPDATE subscriptions SET data_proximo_pagamento = ? WHERE id = ?', [data, sub.id]);
         }
-        await conn.commit();
-    } catch (err) {
-        await conn.rollback();
-        throw err;
-    } finally {
-        conn.release();
-    }
-    return count;
+        return count;
+    });
 }
 
 // ========== INVESTIMENTOS ==========
 // Um investimento é também um gasto: cria/atualiza/remove a transação ligada (transaction_id)
 // na mesma transação SQL, para os dois nunca ficarem dessincronizados.
-async function withTransaction(fn) {
-    const conn = await pool.getConnection();
-    try {
-        await conn.beginTransaction();
-        const result = await fn(conn);
-        await conn.commit();
-        return result;
-    } catch (err) {
-        await conn.rollback();
-        throw err;
-    } finally {
-        conn.release();
-    }
-}
-
 async function addInvestment({ nome, tipo, valor, data, frequencia, categoria, observacoes }) {
     return withTransaction(async (conn) => {
         const txId = await addTransaction('gasto', `Investimento: ${nome}`, valor, data, 'Investimento', conn);
@@ -245,8 +240,8 @@ async function getInvestmentById(id) {
 
 async function updateInvestment(id, fields) {
     const { nome, tipo, valor, data, frequencia, categoria, observacoes } = fields;
-    await withTransaction(async (conn) => {
-        await conn.execute(
+    return withTransaction(async (conn) => {
+        const [result] = await conn.execute(
             'UPDATE investments SET nome = ?, tipo = ?, valor = ?, data = ?, frequencia = ?, categoria = ?, observacoes = ? WHERE id = ?',
             [nome, tipo, valor, data, frequencia, categoria, observacoes, id]
         );
@@ -255,6 +250,7 @@ async function updateInvestment(id, fields) {
              SET t.descricao = ?, t.valor = ?, t.data = ? WHERE i.id = ?`,
             [`Investimento: ${nome}`, valor, data, id]
         );
+        return result.affectedRows > 0;
     });
 }
 
@@ -269,7 +265,9 @@ async function deleteInvestment(id) {
 }
 
 module.exports = {
+    pool,
     today,
+    nextDate,
     getSetting,
     setSetting,
     addTransaction,

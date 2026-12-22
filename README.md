@@ -5,7 +5,8 @@ Track income and expenses, manage recurring subscriptions, log investments and k
 eye on a monthly savings goal — from a clean single-page web interface or the
 **React Native mobile app** in [`mobile/`](mobile/README.md).
 
-![Node](https://img.shields.io/badge/Node.js-18+-339933?logo=node.js&logoColor=white)
+[![CI](https://github.com/eslobas/personal-expense-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/eslobas/personal-expense-tracker/actions/workflows/ci.yml)
+![Node](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
 ![React Native](https://img.shields.io/badge/React%20Native-Expo-61DAFB?logo=react&logoColor=black)
@@ -74,7 +75,7 @@ mobile/ (Expo)                db.js (data-access layer)
 
 ## 🚀 Getting started
 
-**Prerequisites:** Node.js 18+ and a running MySQL 8 server.
+**Prerequisites:** Node.js 20+ and a running MySQL 8 server.
 
 ```bash
 # 1) Install dependencies
@@ -109,9 +110,19 @@ Full details (emulators, physical devices, tests) in [`mobile/README.md`](mobile
 |----------|---------|-------------|
 | `PORT` | `3002` | HTTP port |
 | `DB_HOST` | `localhost` | MySQL host |
+| `DB_PORT` | `3306` | MySQL port |
 | `DB_USER` | `root` | MySQL user |
 | `DB_PASSWORD` | `` | MySQL password |
 | `DB_NAME` | `despesas` | Database name |
+
+## 🧪 Tests
+
+```bash
+npm test                 # API + data layer; needs MySQL, uses its own teste_despesas database
+cd mobile && npm test    # React Native app
+```
+
+CI runs both suites.
 
 ## 🛠️ Tech stack
 
@@ -121,10 +132,8 @@ Full details (emulators, physical devices, tests) in [`mobile/README.md`](mobile
 
 ## 🗺️ Roadmap
 
-- [ ] Authentication (multi-user)
-- [ ] Charts for spending by category and month-over-month trends
-- [ ] CSV export / import
-- [ ] Automated tests for the data-access layer
+- [ ] Bring the web PWA's authentication and charts to the self-hosted version
+- [ ] CSV import
 
 ---
 
