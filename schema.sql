@@ -32,12 +32,12 @@ CREATE TABLE IF NOT EXISTS physical_cash (
 INSERT INTO physical_cash (id, valor) VALUES (1, 0)
   ON DUPLICATE KEY UPDATE id = id;
 
--- Recurring payments. frequencia: 'mensal' | 'anual' | 'semanal'
+-- Recurring payments. frequencia: 'mensal' | 'anual' | 'semanal' | 'outro' (manual, never auto-charged)
 CREATE TABLE IF NOT EXISTS subscriptions (
   id                      INT AUTO_INCREMENT PRIMARY KEY,
   nome                    VARCHAR(255) NOT NULL,
   valor                   DECIMAL(12,2) NOT NULL,
-  frequencia              ENUM('mensal','anual','semanal') NOT NULL,
+  frequencia              ENUM('mensal','anual','semanal','outro') NOT NULL,
   dia_pagamento           INT DEFAULT NULL,
   data_proximo_pagamento  DATE NOT NULL,
   categoria               VARCHAR(100) DEFAULT NULL,
@@ -63,3 +63,6 @@ CREATE TABLE IF NOT EXISTS investments (
 -- Migração para bases de dados criadas antes de transaction_id existir:
 --   ALTER TABLE investments ADD COLUMN transaction_id INT DEFAULT NULL,
 --     ADD FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE SET NULL;
+
+-- Migração para bases de dados criadas antes de 'outro' ser aceite:
+--   ALTER TABLE subscriptions MODIFY frequencia ENUM('mensal','anual','semanal','outro') NOT NULL;
